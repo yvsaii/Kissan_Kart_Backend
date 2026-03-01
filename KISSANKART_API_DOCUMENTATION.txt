@@ -1,0 +1,669 @@
+================================================================================
+                    KISSANKART API DOCUMENTATION
+================================================================================
+
+This document explains all the APIs in the kissankart e-commerce platform,
+including the security implementation with JWT tokens and password hashing.
+
+================================================================================
+                         SECURITY IMPLEMENTATION
+================================================================================
+
+1. PASSWORD HASHING
+   - Technology: BCrypt (Spring Security)
+   - Implementation: AuthService.java
+   - Methods:
+     * hashPassword(plainPassword) - Converts plain text password to BCrypt hash
+     * verifyPassword(plainPassword, hashedPassword) - Verifies password against hash
+   
+   Why BCrypt?
+   - Automatic salting
+   - Slow hashing (prevents brute force attacks)
+   - Industry standard for password storage
+
+2. JWT TOKEN GENERATION
+   - Technology: JJWT (Java JWT) library
+   - Implementation: JwtUtil.java
+   - Token contains: email, role (FARMER/CUSTOMER), userId
+   - Expiration: 24 hours
+   
+   Methods:
+   * generateToken(email, role, userId) - Creates new JWT token
+   * extractEmail(token) - Gets email from token
+   * extractUserId(token) - Gets user ID from token
+   * extractRole(token) - Gets role from token
+   * validateToken(token) - Validates token signature
+   * isTokenExpired(token) - Checks if token is expired
+
+3. JWT AUTHENTICATION FILTER
+   - Implementation: JwtAuthenticationFilter.java
+   - How it works:
+     * Intercepts every request
+     * Reads "Authorization" header
+     * Extracts JWT token (Bearer <token>)
+     * Validates token
+     * Sets Spring Security authentication context
+
+4. SECURITY CONFIGURATION
+   - Implementation: SecurityConfig.java
+   - Session: Stateless (no server-side session storage)
+   - All JWT tokens stored on client side
+
+================================================================================
+                            API ENDPOINTS
+================================================================================
+
+================================================================================
+                        FARMER APIs (/api/farmer)
+================================================================================
+
+1. REGISTER FARMER
+   URL: POST /api/farmer/register
+   Access: PUBLIC (No authentication required)
+   Request Body:
+   {
+     "name": "John Doe",
+     "email": "john@example.com",
+     "password": "password123",
+     "phone": "1234567890",
+     "address": "123 Farm Road",
+     "city": "Pune",
+     "state": "Maharashtra",
+     "pincode": "411001",
+     "farmDescription": "Organic vegetables farm"
+   }
+   
+   Output (Success - 200 OK):
+   {
+     "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+     "role": "FARMER",
+     "userId": 1,
+     "message": "Farmer registered successfully"
+   }
+   
+   Output (Error - 400 Bad Request):
+   {
+     "message": "Email already registered"
+   }
+
+
+2. FARMER LOGIN
+   URL: POST /api/farmer/login
+   Access: PUBLIC (No authentication required)
+   Request Body:
+   {
+     "email": "john@example.com",
+     "password": "password123"
+   }
+   
+   Output (Success - 200 OK):
+   {
+     "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+     "role": "FARMER",
+     "userId": 1,
+     "message": "Login successful"
+   }
+   
+   Output (Error - 401 Unauthorized):
+   {
+     "message": "Invalid email or password"
+   }
+
+
+3. GET FARMER PROFILE
+   URL: GET /api/farmer/profile
+   Access: PROTECTED (Requires valid JWT token)
+   Header: Authorization: Bearer <token>
+   
+   Output (Success - 200 OK):
+   {
+     "id": 1,
+     "name": "John Doe",
+     "email": "john@example.com",
+     "phone": "1234567890",
+     "address": "123 Farm Road",
+     "city": "Pune",
+     "state": "Maharashtra",
+     "pincode": "411001",
+     "farmDescription": "Organic vegetables farm"
+   }
+
+
+4. CHANGE FARMER PASSWORD
+   URL: POST /api/farmer/change-password
+   Access: PROTECTED (Requires valid JWT token)
+   Header: Authorization: Bearer <token>
+   Request Body:
+   {
+     "farmerId": 1,
+     "oldPassword": "oldpassword123",
+     "newPassword": "newpassword123"
+   }
+   
+   Output (Success - 200 OK):
+   {
+     "message": "Password changed successfully"
+   }
+   
+   Output (Error - 400 Bad Request):
+   {
+     "message": "Old password is incorrect"
+   }
+
+
+5. ADD PRODUCT
+   URL: POST /api/farmer/products
+   Access: PROTECTED (Requires valid JWT token)
+   Header: Authorization: Bearer <token>
+   Request Body:
+   {
+     "name": "Organic Tomatoes",
+     "description": "Fresh organic tomatoes",
+     "price": 50.00,
+     "quantity": 100,
+     "category": "Vegetables",
+     "imageUrl": "https://example.com/tomato.jpg"
+   }
+   
+   Output (Success - 200 OK):
+   {
+     "id": 1,
+     "name": "Organic Tomatoes",
+     "description": "Fresh organic tomatoes",
+     "price": 50.00,
+     "quantity": 100,
+     "category": "Vegetables",
+     "imageUrl": "https://example.com/tomato.jpg",
+     "farmerId": 1,
+     "farmerName": "John Doe"
+   }
+
+
+6. UPDATE PRODUCT
+   URL: PUT /api/farmer/products/{productId}
+   Access: PROTECTED (Requires valid JWT token)
+   Header: Authorization: Bearer <token>
+   Request Body:
+   {
+     "name": "Organic Tomatoes",
+     "description": "Premium organic tomatoes",
+     "price": 60.00,
+     "quantity": 150,
+     "category": "Vegetables",
+     "imageUrl": "https://example.com/tomato-new.jpg"
+   }
+   
+   Output (Success - 200 OK):
+   {
+     "id": 1,
+     "name": "Organic Tomatoes",
+     "description": "Premium organic tomatoes",
+     "price": 60.00,
+     "quantity": 150,
+     "category": "Vegetables",
+     "imageUrl": "https://example.com/tomato-new.jpg",
+     "farmerId": 1,
+     "farmerName": "John Doe"
+   }
+
+
+7. DELETE PRODUCT
+   URL: DELETE /api/farmer/products/{productId}
+   Access: PROTECTED (Requires valid JWT token)
+   Header: Authorization: Bearer <token>
+   
+   Output (Success - 200 OK):
+   {
+     "message": "Product deleted successfully"
+   }
+   
+   Output (Error - 400 Bad Request):
+   {
+     "message": "You are not authorized to delete this product"
+   }
+
+
+8. GET FARMER'S PRODUCTS
+   URL: GET /api/farmer/products
+   Access: PROTECTED (Requires valid JWT token)
+   Header: Authorization: Bearer <token>
+   
+   Output (Success - 200 OK):
+   [
+     {
+       "id": 1,
+       "name": "Organic Tomatoes",
+       "description": "Fresh organic tomatoes",
+       "price": 50.00,
+       "quantity": 100,
+       "category": "Vegetables",
+       "imageUrl": "https://example.com/tomato.jpg",
+       "farmerId": 1,
+       "farmerName": "John Doe"
+     },
+     {
+       "id": 2,
+       "name": "Fresh Potatoes",
+       "description": "Farm fresh potatoes",
+       "price": 30.00,
+       "quantity": 200,
+       "category": "Vegetables",
+       "imageUrl": "https://example.com/potato.jpg",
+       "farmerId": 1,
+       "farmerName": "John Doe"
+     }
+   ]
+
+
+================================================================================
+                      CUSTOMER APIs (/api/customer)
+================================================================================
+
+1. REGISTER CUSTOMER
+   URL: POST /api/customer/register
+   Access: PUBLIC (No authentication required)
+   Request Body:
+   {
+     "name": "Jane Smith",
+     "email": "jane@example.com",
+     "password": "password123",
+     "phone": "9876543210",
+     "address": "456 Customer Street",
+     "city": "Mumbai",
+     "state": "Maharashtra",
+     "pincode": "400001"
+   }
+   
+   Output (Success - 200 OK):
+   {
+     "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+     "role": "CUSTOMER",
+     "userId": 1,
+     "message": "Customer registered successfully"
+   }
+   
+   Output (Error - 400 Bad Request):
+   {
+     "message": "Email already registered"
+   }
+
+
+2. CUSTOMER LOGIN
+   URL: POST /api/customer/login
+   Access: PUBLIC (No authentication required)
+   Request Body:
+   {
+     "email": "jane@example.com",
+     "password": "password123"
+   }
+   
+   Output (Success - 200 OK):
+   {
+     "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+     "role": "CUSTOMER",
+     "userId": 1,
+     "message": "Login successful"
+   }
+   
+   Output (Error - 401 Unauthorized):
+   {
+     "message": "Invalid email or password"
+   }
+
+
+3. GET CUSTOMER PROFILE
+   URL: GET /api/customer/profile
+   Access: PROTECTED (Requires valid JWT token)
+   Header: Authorization: Bearer <token>
+   
+   Output (Success - 200 OK):
+   {
+     "id": 1,
+     "name": "Jane Smith",
+     "email": "jane@example.com",
+     "phone": "9876543210",
+     "address": "456 Customer Street",
+     "city": "Mumbai",
+     "state": "Maharashtra",
+     "pincode": "400001"
+   }
+
+
+ER PASSWORD
+   URL: POST4. CHANGE CUSTOM /api/customer/change-password
+   Access: PROTECTED (Requires valid JWT token)
+   Header: Authorization: Bearer <token>
+   Request Body:
+   {
+     "customerId": 1,
+     "oldPassword": "oldpassword123",
+     "newPassword": "newpassword123"
+   }
+   
+   Output (Success - 200 OK):
+   {
+     "message": "Password changed successfully"
+   }
+   
+   Output (Error - 400 Bad Request):
+   {
+     "message": "Old password is incorrect"
+   }
+
+
+5. GET ALL PRODUCTS
+   URL: GET /api/customer/products
+   Access: PROTECTED (Requires valid JWT token)
+   Header: Authorization: Bearer <token>
+   
+   Output (Success - 200 OK):
+   [
+     {
+       "id": 1,
+       "name": "Organic Tomatoes",
+       "description": "Fresh organic tomatoes",
+       "price": 50.00,
+       "quantity": 100,
+       "category": "Vegetables",
+       "imageUrl": "https://example.com/tomato.jpg",
+       "farmerId": 1,
+       "farmerName": "John Doe"
+     }
+   ]
+
+
+6. GET PRODUCTS BY CATEGORY
+   URL: GET /api/customer/products/category/{category}
+   Access: PROTECTED (Requires valid JWT token)
+   Header: Authorization: Bearer <token>
+   Example: /api/customer/products/category/Vegetables
+   
+   Output (Success - 200 OK):
+   [
+     {
+       "id": 1,
+       "name": "Organic Tomatoes",
+       "description": "Fresh organic tomatoes",
+       "price": 50.00,
+       "quantity": 100,
+       "category": "Vegetables",
+       "imageUrl": "https://example.com/tomato.jpg",
+       "farmerId": 1,
+       "farmerName": "John Doe"
+     }
+   ]
+
+
+7. SEARCH PRODUCTS
+   URL: GET /api/customer/products/search?keyword={keyword}
+   Access: PROTECTED (Requires valid JWT token)
+   Header: Authorization: Bearer <token>
+   Example: /api/customer/products/search?keyword=tomato
+   
+   Output (Success - 200 OK):
+   [
+     {
+       "id": 1,
+       "name": "Organic Tomatoes",
+       "description": "Fresh organic tomatoes",
+       "price": 50.00,
+       "quantity": 100,
+       "category": "Vegetables",
+       "imageUrl": "https://example.com/tomato.jpg",
+       "farmerId": 1,
+       "farmerName": "John Doe"
+     }
+   ]
+
+
+8. ADD TO CART
+   URL: POST /api/customer/cart
+   Access: PROTECTED (Requires valid JWT token)
+   Header: Authorization: Bearer <token>
+   Request Body:
+   {
+     "productId": 1,
+     "quantity": 5
+   }
+   
+   Output (Success - 200 OK):
+   {
+     "id": 1,
+     "productId": 1,
+     "productName": "Organic Tomatoes",
+     "price": 50.00,
+     "quantity": 5,
+     "subtotal": 250.00
+   }
+
+
+9. UPDATE CART ITEM QUANTITY
+   URL: PUT /api/customer/cart/{cartItemId}
+   Access: PROTECTED (Requires valid JWT token)
+   Header: Authorization: Bearer <token>
+   Request Body:
+   {
+     "quantity": 10
+   }
+   
+   Output (Success - 200 OK):
+   {
+     "id": 1,
+     "productId": 1,
+     "productName": "Organic Tomatoes",
+     "price": 50.00,
+     "quantity": 10,
+     "subtotal": 500.00
+   }
+
+
+10. REMOVE FROM CART
+    URL: DELETE /api/customer/cart/{cartItemId}
+    Access: PROTECTED (Requires valid JWT token)
+    Header: Authorization: Bearer <token>
+    
+    Output (Success - 200 OK):
+    {
+      "message": "Item removed from cart"
+    }
+
+
+11. VIEW CART
+    URL: GET /api/customer/cart
+    Access: PROTECTED (Requires valid JWT token)
+    Header: Authorization: Bearer <token>
+    
+    Output (Success - 200 OK):
+    [
+      {
+        "id": 1,
+        "productId": 1,
+        "productName": "Organic Tomatoes",
+        "price": 50.00,
+        "quantity": 5,
+        "subtotal": 250.00
+      }
+    ]
+
+
+12. CHECKOUT (PLACE ORDER)
+    URL: POST /api/customer/checkout
+    Access: PROTECTED (Requires valid JWT token)
+    Header: Authorization: Bearer <token>
+    Request Body:
+    {
+      "shippingAddress": "456 Customer Street",
+      "city": "Mumbai",
+      "state": "Maharashtra",
+      "pincode": "400001"
+    }
+    
+    Output (Success - 200 OK):
+    {
+      "id": 1,
+      "customerId": 1,
+      "totalAmount": 250.00,
+      "shippingAddress": "456 Customer Street",
+      "city": "Mumbai",
+      "state": "Maharashtra",
+      "pincode": "400001",
+      "orderStatus": "PENDING",
+      "orderItems": [...],
+      "orderDate": "2024-01-15T10:30:00"
+    }
+
+
+13. VIEW ORDER HISTORY
+    URL: GET /api/customer/orders
+    Access: PROTECTED (Requires valid JWT token)
+    Header: Authorization: Bearer <token>
+    
+    Output (Success - 200 OK):
+    [
+      {
+        "id": 1,
+        "customerId": 1,
+        "totalAmount": 250.00,
+        "shippingAddress": "456 Customer Street",
+        "city": "Mumbai",
+        "state": "Maharashtra",
+        "pincode": "400001",
+        "orderStatus": "PENDING",
+        "orderItems": [...],
+        "orderDate": "2024-01-15T10:30:00"
+      }
+    ]
+
+
+================================================================================
+                    PUBLIC APIs (/api/products)
+================================================================================
+
+These endpoints are accessible without authentication.
+
+1. GET ALL PRODUCTS
+   URL: GET /api/products
+   
+   Output (Success - 200 OK):
+   [
+     {
+       "id": 1,
+       "name": "Organic Tomatoes",
+       "description": "Fresh organic tomatoes",
+       "price": 50.00,
+       "quantity": 100,
+       "category": "Vegetables",
+       "imageUrl": "https://example.com/tomato.jpg",
+       "farmerId": 1,
+       "farmerName": "John Doe"
+     }
+   ]
+
+
+2. GET PRODUCTS BY CATEGORY
+   URL: GET /api/products/category/{category}
+   
+   Output (Success - 200 OK):
+   [
+     {
+       "id": 1,
+       "name": "Organic Tomatoes",
+       "description": "Fresh organic tomatoes",
+       "price": 50.00,
+       "quantity": 100,
+       "category": "Vegetables",
+       "imageUrl": "https://example.com/tomato.jpg",
+       "farmerId": 1,
+       "farmerName": "John Doe"
+     }
+   ]
+
+
+3. SEARCH PRODUCTS
+   URL: GET /api/products/search?keyword={keyword}
+   
+   Output (Success - 200 OK):
+   [
+     {
+       "id": 1,
+       "name": "Organic Tomatoes",
+       "description": "Fresh organic tomatoes",
+       "price": 50.00,
+       "quantity": 100,
+       "category": "Vegetables",
+       "imageUrl": "https://example.com/tomato.jpg",
+       "farmerId": 1,
+       "farmerName": "John Doe"
+     }
+   ]
+
+
+================================================================================
+                    HOW TO USE THE API
+================================================================================
+
+STEP 1: REGISTER
+   - Call /api/farmer/register or /api/customer/register
+   - Receive JWT token in response
+
+STEP 2: STORE TOKEN
+   - Store the token securely on client side (localStorage, sessionStorage)
+   - Token is valid for 24 hours
+
+STEP 3: USE TOKEN IN REQUESTS
+   - For protected endpoints, add header:
+     Authorization: Bearer <your_jwt_token>
+   
+   Example:
+   fetch('http://localhost:8080/api/farmer/products', {
+     method: 'POST',
+     headers: {
+       'Content-Type': 'application/json',
+       'Authorization': 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...'
+     },
+     body: JSON.stringify(productData)
+   })
+
+STEP 4: REFRESH TOKEN (Optional)
+   - When token expires, user needs to login again to get new token
+
+
+================================================================================
+                         ERROR HANDLING
+================================================================================
+
+All error responses follow this format:
+{
+  "message": "Error description"
+}
+
+Common HTTP Status Codes:
+- 200 OK: Request successful
+- 400 Bad Request: Invalid input
+- 401 Unauthorized: Invalid or missing token
+- 404 Not Found: Resource not found
+- 500 Internal Server Error: Server error
+
+
+================================================================================
+                         FILE STRUCTURE
+================================================================================
+
+Security Files:
+- demo/src/main/java/com/example/demo/Security/JwtUtil.java
+- demo/src/main/java/com/example/demo/Security/JwtAuthenticationFilter.java
+- demo/src/main/java/com/example/demo/Security/SecurityConfig.java
+
+Service Files:
+- demo/src/main/java/com/example/demo/Services/AuthService.java
+
+DTO Files:
+- demo/src/main/java/com/example/demo/Services/DTO/AuthResponse.java
+
+Controller Files:
+- demo/src/main/java/com/example/demo/Controller/FarmerController.java
+- demo/src/main/java/com/example/demo/Controller/CustomerController.java
+- demo/src/main/java/com/example/demo/Controller/ProductController.java
+
+
+================================================================================
